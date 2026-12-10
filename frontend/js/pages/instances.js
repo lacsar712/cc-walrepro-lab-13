@@ -2,15 +2,30 @@
 (function () {
   const api = "/api/instances";
   const title = "库实例册";
+
+  async function refreshAppendix() {
+    const box = document.getElementById("appendix-box");
+    if (!box) return;
+    try {
+      await WR.loadAppendix(box);
+    } catch (ex) {
+      box.innerHTML = '<div class="pin-result err" data-testid="appendix-error">册附页读取失败：'
+        + WR.esc(ex.message || String(ex)) + "</div>";
+    }
+  }
+
   async function refresh() {
     const rows = await WR.get(api);
     WR.renderTable(document.getElementById("data-table"), rows.items || [], ['id', 'status', 'inst_code', 'brief']);
     const sum = await WR.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    await refreshAppendix();
   }
   function bind() {
     WR.wireChrome();
     document.getElementById("btn-refresh").onclick = () => refresh().catch((e) => WR.flash(e, true));
+    const appBtn = document.getElementById("btn-appendix-refresh");
+    if (appBtn) appBtn.onclick = () => refreshAppendix().catch((e) => WR.flash(e, true));
     document.getElementById("action-form").onsubmit = async (e) => {
       e.preventDefault();
       try {
@@ -31,8 +46,6 @@
         WR.renderReadiness(document.getElementById("readiness-box"), out.readiness);
       } catch (ex) { WR.flash(ex, true); }
     };
-
-
   }
   function start() {
     bind();

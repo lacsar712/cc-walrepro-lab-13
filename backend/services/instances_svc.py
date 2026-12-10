@@ -294,3 +294,95 @@ def inst_check_25() -> str:
 def inst_bundle() -> list[str]:
     return [fn() for fn in [inst_check_01, inst_check_02, inst_check_03, inst_check_04, inst_check_05, inst_check_06, inst_check_07, inst_check_08, inst_check_09, inst_check_10, inst_check_11, inst_check_12, inst_check_13, inst_check_14, inst_check_15, inst_check_16, inst_check_17, inst_check_18, inst_check_19, inst_check_20, inst_check_21, inst_check_22, inst_check_23, inst_check_24, inst_check_25]]
 
+
+# ===== walrepro-13 库实例册附页 · 段钉账（与段装载队列、检查点钉同挂回退段锁） =====
+
+def appendix(inst_code: str | None = None) -> dict[str, Any]:
+    """库实例册附页：按实例汇总段链灯态与检查点钉边账。
+
+    回退段在附页上只能亮回退灯、挂回退徽，``pinnable=False``，
+    其上的已钉检查点只计入 ``shadow_pins``（回退影子），绝不写成已钉齐套。
+    判定全部来自 ``services.segment_lock.board``，与另外两面同源。
+    """
+    from services import segment_lock
+
+    board_data = segment_lock.board(inst_code)
+    instances = list_items(500)
+    inst_map = {str(row.get("inst_code")): row for row in instances}
+
+    seg_items = board_data.get("items") or []
+    codes: list[str] = []
+    for item in seg_items:
+        code = str(item.get("inst_code") or "")
+        if code not in codes:
+            codes.append(code)
+    # 册上已登记但还没有段的实例也要出现在附页里
+    for inst in instances:
+        code = str(inst.get("inst_code") or "")
+        if code and code not in codes and (not inst_code or code == str(inst_code)):
+            codes.append(code)
+
+    groups: list[dict[str, Any]] = []
+    for code in codes:
+        if inst_code and code != str(inst_code):
+            continue
+        segs = [it for it in seg_items if str(it.get("inst_code") or "") == code]
+        inst_row = inst_map.get(code)
+        regressed = [s for s in segs if s.get("regressed")]
+        pinned = [s for s in segs if s.get("pinned")]
+        shadow_count = sum(len(s.get("shadow_pins") or []) for s in segs)
+        if regressed:
+            lamp, badge, badge_kind = "回退灯", "回退", "regress"
+        elif pinned:
+            lamp, badge, badge_kind = "已钉灯", "已钉", "pinned"
+        elif segs:
+            lamp, badge, badge_kind = "可钉灯", "可钉", "ready"
+        else:
+            lamp, badge, badge_kind = "中性灯", "无段", "neutral"
+        groups.append(
+            {
+                "inst_code": code,
+                "registered": inst_row is not None,
+                "engine_name": (inst_row or {}).get("engine_name"),
+                "inst_status": (inst_row or {}).get("status"),
+                "segment_count": len(segs),
+                "regressed_count": len(regressed),
+                "current_pin_count": len(pinned),
+                "shadow_pin_count": shadow_count,
+                "chain_ok": not regressed,
+                "pin_ready": not regressed and bool(segs),
+                "lamp": lamp,
+                "badge": badge,
+                "badge_kind": badge_kind,
+                "reason": (
+                    "该实例段链存在回退段，附页拒绝把回退段标成可钉齐套。"
+                    if regressed
+                    else ("该实例尚无 WAL 段。" if not segs else "段号递增，附页灯态与检查点钉卡一致。")
+                ),
+                "segments": segs,
+            }
+        )
+
+    return {
+        "title": "库实例册附页 · 段钉账",
+        "service": "instances_svc",
+        "shared_lock": "services.segment_lock",
+        "lamp_rule": (
+            "同一键只留一种现行灯：段号仍回退时，检查点卡片与实例附页同拒回退段；"
+            "段号改回严格递增后两面才亮可钉；回退徽与已钉徽禁并写。"
+        ),
+        "items": groups,
+        "segments": seg_items,
+        "summary": {
+            "instance_count": len(groups),
+            "segment_total": board_data.get("total", len(seg_items)),
+            "regressed_count": board_data.get("regressed_count", 0),
+            "pinned_count": board_data.get("pinned_count", 0),
+        },
+        "reconcile": board_data.get("reconcile"),
+    }
+
+
+# 语义别名：附页读模型也允许 inst_appendix 之名调用
+inst_appendix = appendix
+

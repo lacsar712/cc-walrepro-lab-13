@@ -18,14 +18,47 @@
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+
+    <section class="card" data-testid="pin-card">
+      <div class="card-head"><h2>检查点钉卡片 · 回退段锁</h2></div>
+      <p class="muted">先读段号灯态再钉：段号比前号小（回退）时，卡片直接读出拒因，钉点写口返回 400 且不写检查点主行；段号改回递增后才亮可钉。</p>
+      <div class="row">
+        <label style="flex:1">段号
+          <input id="pin-card-seg" type="text" placeholder="输入要钉的段号，如 SEG-099 / HTTP-099" />
+        </label>
+        <button type="button" id="btn-pin-state">读段号回退拒因</button>
+      </div>
+      <div id="pin-card-state" class="pin-state-box" data-testid="pin-card-state">输入段号后点击「读段号回退拒因」，这里显示同一把回退段锁的灯态与原因。</div>
+
+      <form id="pin-card-form" class="pin-card-grid" data-write-only>
+        <label>检查点号<input name="ckpt_no" type="text" required placeholder="CKPT-xx" /></label>
+        <label>段号<input name="seg_no" type="text" required placeholder="与上方一致" /></label>
+        <label>重做起点<input name="redo_lsn" type="number" required placeholder="如 101" /></label>
+        <label>模糊标记
+          <select name="fuzzy_flag" required>
+            <option value="锐利">锐利</option>
+            <option value="模糊">模糊</option>
+          </select>
+        </label>
+        <label>备注<input name="note" type="text" placeholder="可选" /></label>
+        <button type="submit" data-write-only>钉为现行检查点</button>
+      </form>
+      <div id="pin-card-result" data-testid="pin-card-result" aria-live="polite"></div>
+    </section>
+
     <section class="card">
-      <h2>本步写入</h2>
+      <h2>钉点账 · 现行边与回退影子</h2>
+      <div id="ckpt-ledger-box" data-testid="ckpt-ledger">加载钉点账…</div>
+    </section>
+
+    <section class="card">
+      <h2>本步写入（通用写口）</h2>
       <form id="action-form" class="grid-form" data-write-only>
         <label>检查点号<input name="ckpt_no" type="text" required /></label>
         <label>段号<input name="seg_no" type="text" required /></label>
         <label>重做起点<input name="redo_lsn" type="number" required /></label>
         <label>模糊标记<input name="fuzzy_flag" type="text" required /></label>
-        <label>状态<input name="status" type="text" required /></label>
+        <label>状态<input name="status" type="text" required placeholder="已钉 / 草稿 / 阻塞" /></label>
         <label>备注<input name="note" type="text"  /></label>
         <button type="submit" data-write-only>提交写入</button>
       </form>
@@ -51,7 +84,7 @@
       <div class="row">
         <label style="flex:1">十六进制<textarea id="probe-hex" rows="4" placeholder="WAL1 段十六进制"></textarea></label>
       </div>
-      
+
       <button type="button" id="btn-probe">抽出检查点</button>
       <pre id="probe-out" class="mono"></pre>
     </section>

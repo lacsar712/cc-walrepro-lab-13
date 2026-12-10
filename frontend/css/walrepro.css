@@ -8,6 +8,9 @@
   --amber: #e8a317;
   --amber-d: #b45309;
   --danger: #f0a090;
+  --red: #ef4444;
+  --green: #84cc16;
+  --pin: #f59e0b;
 }
 * { box-sizing: border-box; }
 body.wr-shell {
@@ -94,3 +97,87 @@ th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; f
   .wr-main { padding: 14px 12px 28px; }
   .wr-drawer a { font-size: .82rem; padding: 7px 8px; }
 }
+
+/* ===== walrepro-13 回退段锁：段号灯 / 徽记 / 三面账表 ===== */
+.seg-lock-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.seg-lock-summary .lock-rule { font-size: .8rem; flex: 1 1 260px; }
+.table-scroll { overflow-x: auto; }
+.seg-lock-table { font-size: .84rem; }
+.seg-lock-table th { white-space: nowrap; color: var(--amber); }
+.seg-lock-table td { vertical-align: middle; }
+tr.row-regress { background: rgba(127, 29, 29, .22); }
+tr.row-regress td { border-bottom-color: #7f1d1d; }
+.seg-reason { max-width: 320px; font-size: .78rem; line-height: 1.45; }
+.lamp-cell { white-space: nowrap; }
+.lamp-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: -1px;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, .35);
+}
+.lamp-text { font-size: .84rem; font-weight: 700; white-space: nowrap; }
+.lamp-red { background: var(--red); box-shadow: 0 0 8px 2px rgba(239, 68, 68, .75); animation: lamp-blink 1.1s ease-in-out infinite; }
+.lamp-green { background: var(--green); box-shadow: 0 0 8px 2px rgba(132, 204, 22, .55); }
+.lamp-pin { background: var(--pin); box-shadow: 0 0 8px 2px rgba(245, 158, 11, .7); }
+.lamp-neutral { background: #9ca3af; box-shadow: 0 0 6px 1px rgba(156, 163, 175, .5); }
+@keyframes lamp-blink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.chip.seg-badge { font-weight: 800; letter-spacing: .04em; }
+.chip.badge-regress { background: #991b1b; color: #fee2e2; border: 1px solid #f87171; }
+.chip.badge-ready { background: #14532d; color: #bbf7d0; border: 1px solid #4ade80; }
+.chip.badge-pin { background: #92400e; color: #fef3c7; border: 1px solid #fbbf24; }
+.chip.badge-neutral { background: #374151; color: #e5e7eb; border: 1px solid #9ca3af; }
+.recon-box { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: .86rem; }
+.recon-box.ok { background: #1a2e05; border: 1px solid #4d7c0f; color: #d9f99d; }
+.recon-box.err { background: #450a0a; border: 1px solid #b91c1c; color: #fecaca; }
+.recon-box ul { margin: 6px 0 0; padding-left: 18px; }
+.appendix-rule { font-size: .82rem; margin: 0 0 10px; }
+.appendix-group {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  background: rgba(20, 14, 7, .55);
+}
+.appendix-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.appendix-group-reason { flex-basis: 100%; font-size: .8rem; }
+.pin-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 10px 0; }
+.pin-state-box {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  background: #140e07;
+}
+.pin-state-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.pin-reason { margin: 4px 0 8px; font-size: .9rem; line-height: 1.5; }
+.pin-reject {
+  background: #6b2a22;
+  color: #fee2e2;
+  border: 1px solid #ef4444;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-weight: 700;
+  font-size: .88rem;
+}
+.pin-pass {
+  background: #1a2e05;
+  color: #d9f99d;
+  border: 1px solid #4d7c0f;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-weight: 700;
+  font-size: .88rem;
+}
+.pin-result { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: .9rem; }
+.pin-result.ok { background: #1a2e05; border: 1px solid #4d7c0f; color: #d9f99d; }
+.pin-result.err { background: #6b2a22; border: 1px solid #ef4444; color: #fee2e2; }
+.pin-edges { margin-top: 8px; font-size: .84rem; line-height: 1.8; }

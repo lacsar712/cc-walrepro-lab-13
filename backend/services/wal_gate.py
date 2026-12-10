@@ -47,9 +47,11 @@ def snapshot(ref: str = "") -> dict[str, Any]:
             detail = detail + " · 引用=" + ref
         checks.append({"title": titles[key], "ok": ok, "detail": detail})
     from services.rules import rules_bundle
+    from services import segment_lock
     return {
         "ref": ref,
         "pages": pages,
+        "segment_lock": segment_lock.board(),
         "rules": rules_bundle(),
         "readiness": {"summary_zh": "预写重放链齐套概览", "checks": checks},
     }
@@ -79,6 +81,8 @@ def triage() -> dict[str, Any]:
             ).fetchone()["c"]
         if bad:
             items.append({"kind": "未闭合", "ref": title, "text": "有" + str(bad) + "条撕裂、截断、缺口或未过"})
+    from services import segment_lock
+    items.extend(segment_lock.triage_items())
     from services.rules import all_rule_entries
     for entry in all_rule_entries():
         items.append({"kind": "规则提示", "ref": entry["slug"], "text": entry["hint"]})

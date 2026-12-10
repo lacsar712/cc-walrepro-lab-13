@@ -6,6 +6,7 @@ from typing import Any
 
 from db import audit, connect, now_iso
 from services.policy import validate_status
+from services.segment_lock import PIN_STATUS, evaluate_pin, pinned_segment
 
 TABLE = "wal_checkpoint"
 TITLE = "检查点钉"
@@ -56,6 +57,8 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data["updated_at"] = now_iso()
     data["actor"] = actor or "system"
     cols = FIELDS + ["status", "note", "actor", "created_at", "updated_at"]
+    if str(data.get("status") or "").strip() == PIN_STATUS:
+        return _create_pinned(data, actor)
     values = [data.get(col) for col in cols]
     placeholders = ", ".join("?" for _ in cols)
     with connect() as conn:
@@ -79,6 +82,8 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     old = get_item(item_id)
     if not old:
         raise ValueError("记录不存在")
+    if str(status).strip() == PIN_STATUS:
+        return _pin_status_update(item_id, old, status, actor)
     with connect() as conn:
         conn.execute(
             "UPDATE " + TABLE + " SET status=?, updated_at=? WHERE id=?",
@@ -293,4 +298,72 @@ def ckpt_check_25() -> str:
 
 def ckpt_bundle() -> list[str]:
     return [fn() for fn in [ckpt_check_01, ckpt_check_02, ckpt_check_03, ckpt_check_04, ckpt_check_05, ckpt_check_06, ckpt_check_07, ckpt_check_08, ckpt_check_09, ckpt_check_10, ckpt_check_11, ckpt_check_12, ckpt_check_13, ckpt_check_14, ckpt_check_15, ckpt_check_16, ckpt_check_17, ckpt_check_18, ckpt_check_19, ckpt_check_20, ckpt_check_21, ckpt_check_22, ckpt_check_23, ckpt_check_24, ckpt_check_25]]
+
+
+# ===== walrepro-13 回退段锁：检查点钉面（卡片拒因 / 原子钉点 / 并发防双写） =====
+
+def _create_pinned(data: dict[str, Any], actor: str) -> dict[str, Any]:
+    """在回退段锁临界区内插入检查点主行。
+
+    段号回退时 ``pinned_segment`` 会先抛 ``SegmentRegressionError``，
+    本函数的 INSERT 不会执行；并发争抢同一回退段号时由键锁与
+    ``BEGIN IMMEDIATE`` 串行化，主行不会双写。
+    """
+    cols = FIELDS + ["status", "note", "actor", "created_at", "updated_at"]
+    values = [data.get(col) for col in cols]
+    placeholders = ", ".join("?" for _ in cols)
+    with pinned_segment(str(data.get("seg_no") or ""), data.get("inst_code") or None) as (conn, verdict):
+        cur = conn.execute(
+            "INSERT INTO " + TABLE + " (" + ", ".join(cols) + ") VALUES (" + placeholders + ")",
+            values,
+        )
+        item_id = int(cur.lastrowid)
+    audit(TABLE, item_id, "create", TITLE + "写入·回退段锁校验通过", actor)
+    item = get_item(item_id)
+    if not item:
+        raise ValueError("写入后读取失败")
+    item["segment_lock"] = verdict
+    return item
+
+
+def _pin_status_update(item_id: int, old: dict[str, Any], status: str, actor: str) -> dict[str, Any]:
+    """把已有检查点改判为「已钉」时同样必须过回退段锁。"""
+    with pinned_segment(str(old.get("seg_no") or "")) as (conn, verdict):
+        conn.execute(
+            "UPDATE " + TABLE + " SET status=?, updated_at=? WHERE id=?",
+            (status, now_iso(), item_id),
+        )
+    audit(
+        TABLE, item_id, "status",
+        str(old.get("status")) + " -> " + status + "·回退段锁校验通过", actor,
+    )
+    item = get_item(item_id)
+    if not item:
+        raise ValueError("记录不存在")
+    item["segment_lock"] = verdict
+    return item
+
+
+def pin_card(seg_no: str, inst_code: str | None = None) -> dict[str, Any]:
+    """检查点钉卡片读模型：段号灯态、回退拒因、该段已有钉边。"""
+    verdict = evaluate_pin(seg_no, inst_code)
+    seg_text = str(seg_no or "").strip()
+    edges = [it for it in list_items(50) if str(it.get("seg_no")) == seg_text]
+    return {
+        "title": "检查点钉卡片 · 回退段锁",
+        "service": "checkpoints_svc",
+        "seg_no": seg_text,
+        "target": verdict,
+        "edges": edges,
+        "rule": "段号不递增时回退段锁拒绝钉检查点；拒因与三面灯态统一读自 services.segment_lock。",
+    }
+
+
+def pin_checkpoint(payload: dict[str, Any], actor: str) -> dict[str, Any]:
+    """钉点写口：强制「已钉」态，复用 create_item 的字段校验与回退段锁原子闸。"""
+    data = dict(payload or {})
+    data["status"] = PIN_STATUS
+    item = create_item(data, actor)
+    verdict = evaluate_pin(str(item.get("seg_no") or ""))
+    return {"item": item, "lock": verdict}
 

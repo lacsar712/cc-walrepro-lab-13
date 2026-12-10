@@ -13,6 +13,7 @@ from seed import seed_data
 from session_util import COOKIE, current_user, require_login, require_write
 from services.policy import policy_bundle
 from services import GATE_MOD
+from services.segment_lock import SegmentRegressionError
 
 FRONTEND = Path(os.environ.get("LAB_FRONTEND") or str(Path(__file__).resolve().parents[1] / "frontend"))
 
@@ -152,6 +153,64 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         except PermissionError:
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         return json_bytes(gate.promote_check(str((body or {}).get("verify_no") or ""))) + (None, None, None)
+    # ===== walrepro-13 回退段锁：三面同挂的共享闸与附页/钉卡读模型 =====
+    if method == "GET" and path == "/api/segment-lock/board":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import segment_lock
+        inst = req.query.get("inst_code") or None
+        return json_bytes(segment_lock.board(inst)) + (None, None, None)
+    if method == "GET" and path == "/api/segment-lock/state":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import segment_lock
+        verdict = segment_lock.evaluate_pin(
+            str(req.query.get("seg_no") or ""), req.query.get("inst_code") or None
+        )
+        return json_bytes({"target": verdict, "lock": verdict}) + (None, None, None)
+    if method == "GET" and path == "/api/segment-lock/reconcile":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import segment_lock
+        return json_bytes(segment_lock.reconcile(req.query.get("inst_code") or None)) + (None, None, None)
+    if method == "GET" and path == "/api/instances/appendix":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import instances_svc
+        return json_bytes(instances_svc.appendix(req.query.get("inst_code") or None)) + (None, None, None)
+    if method == "GET" and path == "/api/checkpoints/pin-card":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import checkpoints_svc
+        return json_bytes(
+            checkpoints_svc.pin_card(str(req.query.get("seg_no") or ""), req.query.get("inst_code") or None)
+        ) + (None, None, None)
+    if method == "POST" and path in ("/api/checkpoints/pin", "/api/segment-lock/pin"):
+        try:
+            user = require_write(req)
+        except PermissionError as exc:
+            return json_bytes({"error": str(exc)}, 403) + (None, None, None)
+        from services import checkpoints_svc
+        try:
+            result = checkpoints_svc.pin_checkpoint(body or {}, user["username"])
+        except SegmentRegressionError as exc:
+            return json_bytes(
+                {"error": str(exc), "reason": str(exc), "lock": exc.verdict}, 400
+            ) + (None, None, None)
+        except ValueError as exc:
+            return json_bytes({"error": str(exc)}, 400) + (None, None, None)
+        return json_bytes(result) + (None, None, None)
+
     if method == "GET" and path == "/api/wal/layout":
         try:
             require_login(req)
@@ -211,6 +270,10 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             svc = import_module("services." + mod_name)
             try:
                 item = svc.create_item(body or {}, user["username"])
+            except SegmentRegressionError as exc:
+                return json_bytes(
+                    {"error": str(exc), "reason": str(exc), "lock": exc.verdict}, 400
+                ) + (None, None, None)
             except ValueError as exc:
                 return json_bytes({"error": str(exc)}, 400) + (None, None, None)
             return json_bytes({"item": item}) + (None, None, None)

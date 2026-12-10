@@ -18,6 +18,16 @@
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+
+    <section class="card" data-testid="inst-appendix-card">
+      <div class="card-head">
+        <h2>册附页 · 段钉账（回退段锁）</h2>
+        <button type="button" id="btn-appendix-refresh">重算附页</button>
+      </div>
+      <p class="muted">附页与 WAL段装载队列、检查点钉卡片同挂一把回退段锁：段号仍回退时附页只亮回退灯、挂回退徽，绝不虚报「可钉齐套」，也不把回退段上的检查点写成已钉。</p>
+      <div id="appendix-box" data-testid="inst-appendix">加载册附页…</div>
+    </section>
+
     <section class="card">
       <h2>本步写入</h2>
       <form id="action-form" class="grid-form" data-write-only>

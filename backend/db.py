@@ -107,6 +107,22 @@ CREATE TABLE IF NOT EXISTS audit_log(
   actor TEXT,
   created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS segment_regress_lock(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  lock_key TEXT NOT NULL UNIQUE,
+  inst_code TEXT NOT NULL,
+  seg_no TEXT NOT NULL,
+  seq_no INTEGER,
+  prev_seg_no TEXT,
+  prev_seq INTEGER,
+  state TEXT NOT NULL,
+  verdict TEXT NOT NULL,
+  reason TEXT,
+  current_ckpt_no TEXT,
+  actor TEXT,
+  created_at TEXT,
+  updated_at TEXT
+);
 """
 
 
@@ -121,7 +137,7 @@ def data_dir() -> Path:
 def connect() -> sqlite3.Connection:
     folder = data_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(folder / "walrepro.sqlite3")
+    conn = sqlite3.connect(folder / "walrepro.sqlite3", timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
 

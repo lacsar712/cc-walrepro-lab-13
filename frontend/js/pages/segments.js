@@ -2,15 +2,30 @@
 (function () {
   const api = "/api/segments";
   const title = "WAL段装载";
+
+  async function refreshLock() {
+    const box = document.getElementById("seg-lock-box");
+    if (!box) return;
+    try {
+      await WR.loadSegmentLock(box);
+    } catch (ex) {
+      box.innerHTML = '<div class="pin-result err" data-testid="seg-lock-error">回退段锁读取失败：'
+        + WR.esc(ex.message || String(ex)) + "</div>";
+    }
+  }
+
   async function refresh() {
     const rows = await WR.get(api);
     WR.renderTable(document.getElementById("data-table"), rows.items || [], ['id', 'status', 'seg_no', 'brief']);
     const sum = await WR.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    await refreshLock();
   }
   function bind() {
     WR.wireChrome();
     document.getElementById("btn-refresh").onclick = () => refresh().catch((e) => WR.flash(e, true));
+    const lockBtn = document.getElementById("btn-lock-refresh");
+    if (lockBtn) lockBtn.onclick = () => refreshLock().catch((e) => WR.flash(e, true));
     document.getElementById("action-form").onsubmit = async (e) => {
       e.preventDefault();
       try {
@@ -36,7 +51,7 @@
     if (bp) bp.onclick = async () => {
       try {
         const body = { hex: document.getElementById("probe-hex").value.trim() };
-        
+
         const out = await WR.post("/api/wal/parse", body);
         document.getElementById("probe-out").textContent = JSON.stringify(out, null, 2);
       } catch (ex) { WR.flash(ex, true); }

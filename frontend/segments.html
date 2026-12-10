@@ -18,15 +18,23 @@
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+    <section class="card" data-testid="seg-lock-card">
+      <div class="card-head">
+        <h2>回退段锁 · 装载队列灯态</h2>
+        <button type="button" id="btn-lock-refresh">重算段锁</button>
+      </div>
+      <p class="muted">新段号比上一号小即合上回退段锁：本页亮回退灯/回退徽，检查点钉卡片与库实例册附页同挂这把锁、同拒该段。</p>
+      <div id="seg-lock-box" class="seg-lock-box" data-testid="seg-lock-board">加载回退段锁…</div>
+    </section>
     <section class="card">
       <h2>本步写入</h2>
       <form id="action-form" class="grid-form" data-write-only>
-        <label>段号<input name="seg_no" type="text" required /></label>
+        <label>段号<input name="seg_no" type="text" required placeholder="如 SEG-100 / 100" /></label>
         <label>实例代号<input name="inst_code" type="text" required /></label>
         <label>起始日志号<input name="start_lsn" type="number" required /></label>
         <label>字节长度<input name="byte_len" type="number" required /></label>
         <label>试档路径<input name="fixture_path" type="text" required /></label>
-        <label>状态<input name="status" type="text" required /></label>
+        <label>状态<input name="status" type="text" required placeholder="已装载" /></label>
         <label>备注<input name="note" type="text"  /></label>
         <button type="submit" data-write-only>提交写入</button>
       </form>
@@ -56,7 +64,7 @@
       <div class="row">
         <label style="flex:1">十六进制<textarea id="probe-hex" rows="4" placeholder="WAL1 段十六进制"></textarea></label>
       </div>
-      
+
       <button type="button" id="btn-probe">解析这段日志</button>
       <pre id="probe-out" class="mono"></pre>
     </section>
